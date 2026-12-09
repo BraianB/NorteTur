@@ -1,9 +1,6 @@
 namespace Reservas.Domain;
 
-/// <summary>
-/// Agregado raíz de una reserva. Su estado se obtiene aplicando los eventos
-/// del stream en orden; las operaciones agregan eventos pendientes para guardar.
-/// </summary>
+
 public sealed class Reserva
 {
     private readonly List<Pasajero> _pasajeros = [];
@@ -105,6 +102,49 @@ public sealed class Reserva
             Version: Version + 1,
             FechaUtc: DateTimeOffset.UtcNow));
     }
+
+
+ public void Confirmar(
+    ResultadoTotal resultado,
+    string codigoAutorizacion)
+{
+    if (Estado != EstadoReserva.PendienteConfirmacion)
+        throw new InvalidOperationException(
+            "Solo se puede confirmar una reserva pendiente de confirmación.");
+
+    ArgumentNullException.ThrowIfNull(resultado);
+
+    if (string.IsNullOrWhiteSpace(codigoAutorizacion))
+        throw new ArgumentException(
+            "El código de autorización es obligatorio.",
+            nameof(codigoAutorizacion));
+
+    AplicarNuevoEvento(new ReservaConfirmada(
+        Version: Version + 1,
+        FechaUtc: DateTimeOffset.UtcNow,
+        MontoExcursion: resultado.MontoExcursion,
+        MontoAlojamiento: resultado.MontoAlojamiento,
+        Descuento: resultado.Descuento,
+        Total: resultado.Total,
+        CodigoAutorizacion: codigoAutorizacion.Trim()));
+}
+
+public void Rechazar(string motivo)
+{
+    if (Estado != EstadoReserva.PendienteConfirmacion)
+        throw new InvalidOperationException(
+            "Solo se puede rechazar una reserva pendiente de confirmación.");
+
+    if (string.IsNullOrWhiteSpace(motivo))
+        throw new ArgumentException(
+            "El motivo del rechazo es obligatorio.",
+            nameof(motivo));
+
+    AplicarNuevoEvento(new ReservaRechazada(
+        Version: Version + 1,
+        FechaUtc: DateTimeOffset.UtcNow,
+        Motivo: motivo.Trim()));
+}
 
     public static Reserva Rehidratar(Guid reservaId, IEnumerable<EventoReserva> eventos)
     {

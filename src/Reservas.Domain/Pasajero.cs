@@ -1,8 +1,4 @@
 namespace Reservas.Domain;
-
-/// <summary>
-/// Persona incluida en una reserva.
-/// </summary>
 public sealed record Pasajero
 {
     public string Nombre { get; }
