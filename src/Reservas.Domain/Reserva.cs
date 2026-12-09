@@ -23,6 +23,14 @@ public sealed class Reserva
     public EstadoReserva Estado { get; private set; }
     public IReadOnlyCollection<Pasajero> Pasajeros => _pasajeros.AsReadOnly();
     public int Version { get; private set; }
+
+    public decimal MontoExcursion { get; private set; }
+    public decimal MontoAlojamiento { get; private set; }
+    public decimal Descuento { get; private set; }
+    public decimal Total { get; private set; }
+    public string? CodigoAutorizacion { get; private set; }
+    public string? MotivoRechazo { get; private set; }
+
     public IReadOnlyCollection<EventoReserva> EventosPendientes => _eventosPendientes.AsReadOnly();
 
     public static Reserva Crear(
@@ -82,6 +90,22 @@ public sealed class Reserva
             Documento: pasajero.Documento));
     }
 
+
+    public void SolicitarConfirmacion()
+    {
+        if (Estado != EstadoReserva.Borrador)
+            throw new InvalidOperationException(
+                "Solo se puede solicitar la confirmación de una reserva en Borrador.");
+
+        if (_pasajeros.Count is < 1 or > 8)
+            throw new InvalidOperationException(
+                "La reserva debe tener entre 1 y 8 pasajeros para confirmarse.");
+
+        AplicarNuevoEvento(new ConfirmacionSolicitada(
+            Version: Version + 1,
+            FechaUtc: DateTimeOffset.UtcNow));
+    }
+
     public static Reserva Rehidratar(Guid reservaId, IEnumerable<EventoReserva> eventos)
     {
         ArgumentNullException.ThrowIfNull(eventos);
@@ -130,11 +154,17 @@ public sealed class Reserva
                 Estado = EstadoReserva.PendienteConfirmacion;
                 break;
 
-            case ReservaConfirmada:
+            case ReservaConfirmada confirmada:
+                MontoExcursion = confirmada.MontoExcursion;
+                MontoAlojamiento = confirmada.MontoAlojamiento;
+                Descuento = confirmada.Descuento;
+                Total = confirmada.Total;
+                CodigoAutorizacion = confirmada.CodigoAutorizacion;
                 Estado = EstadoReserva.Confirmada;
                 break;
 
-            case ReservaRechazada:
+            case ReservaRechazada rechazada:
+                MotivoRechazo = rechazada.Motivo;
                 Estado = EstadoReserva.Rechazada;
                 break;
 
@@ -143,5 +173,8 @@ public sealed class Reserva
         }
 
         Version = evento.Version;
+
+
+
     }
 }
